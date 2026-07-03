@@ -1,0 +1,29 @@
+# --- Research Engine ---
+google-api-python-client==2.149.0
+google-auth==2.35.0
+google-auth-oauthlib==1.2.1
+praw==7.7.1                    # Reddit trends (optional)
+
+# --- Download Engine ---
+yt-dlp>=2026.6.9   # keep updated! YouTube changes break old versions
+
+# --- Edit Engine ---
+ffmpeg-python==0.2.0
+opencv-python==4.10.0.84
+pydub==0.25.1
+Pillow==10.4.0
+# AI captions (OPTIONAL - ~3GB torch download). Enable with:
+#   venv\Scripts\pip install openai-whisper
+
+# --- Automation / Scheduler ---
+APScheduler==3.10.4
+
+# --- Database ---
+SQLAlchemy==2.0.36
+
+# --- Dashboard ---
+Flask==3.0.3
+
+# --- Utils ---
+python-dotenv==1.0.1
+requests==2.32.3
