@@ -3,9 +3,7 @@ __pycache__/
 *.pyc
 .env
 agent.db
-downloads/
-output/
-thumbnails/
+
 client_secrets.json
 token.json
 guide.txt
