@@ -1,8 +1,12 @@
-# 🤖 YouTube Auto Agent — AI Viral Shorts Automation
+# 🤖 YouTube Auto Agent — Shorts Automation + Niche Intel
 
-An end-to-end, fully automated YouTube Shorts pipeline. It researches trending topics, downloads source videos, edits them into vertical 9:16 shorts (blurred background, captions, background music, auto thumbnails), uploads them to your YouTube channel on a schedule, and tracks their performance — all hands-free.
+Two tools in one repo:
 
-**Pipeline:** `Research → Download → Edit → Upload → Monitor`
+1. **Shorts pipeline** — researches trending topics, downloads source videos, edits them into vertical 9:16 shorts (blurred background, captions, background music, auto thumbnails), uploads on a schedule, and tracks performance.
+2. **Competitive intelligence** — scans your niche over the last *N* months, ranks competitor channels by real view velocity, spots micro-hype topics, and writes actionable growth tips (`discover` / `intel`).
+
+**Pipeline:** `Research → Download → Edit → Upload → Monitor`  
+**Intel:** `Discover → CSV/Markdown reports → Intel dashboard`
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-required-green?logo=ffmpeg)](https://ffmpeg.org/)
@@ -21,6 +25,7 @@ An end-to-end, fully automated YouTube Shorts pipeline. It researches trending t
 - [Configuration](#%EF%B8%8F-configuration)
 - [YouTube API Setup](#-youtube-api-setup)
 - [Usage](#%EF%B8%8F-usage)
+- [Competitive Intelligence](#%EF%B8%8F-competitive-intelligence-discover--intel)
 - [Dashboard](#-dashboard)
 - [Optional Extras](#-optional-extras)
 - [Troubleshooting](#-troubleshooting)
@@ -45,6 +50,8 @@ An end-to-end, fully automated YouTube Shorts pipeline. It researches trending t
 - ⏰ **24/7 Scheduler** — each job runs automatically at its scheduled time (APScheduler)
 - 🖥️ **Web Dashboard** — Flask dashboard with pipeline stats at `http://127.0.0.1:5000`
 - 💾 **SQLite Database** — topics, videos, shorts, and stats are all persisted in `agent.db`
+- 🕵️ **Competitive Intelligence** — `discover` scans competitors by view velocity (not subscriber counts), classifies topics as MICRO-HYPE / HEATING / STEADY / COOLING, and writes a growth-strategy report via `agent/insights.py`
+- 📈 **Intel Dashboard** — browse scan results, hype radar, top videos, and growth tips at `http://127.0.0.1:5001`; trigger new scans from the browser
 
 ---
 
@@ -82,9 +89,13 @@ youtube-auto-agent/
 │   ├── editor.py         # FFmpeg shorts cutter (9:16 + blur bg + music)
 │   ├── captions.py       # Whisper AI captions (optional)
 │   ├── uploader.py       # YouTube upload + stats monitor
-│   ├── dashboard.py      # Flask web dashboard
-│   └── database.py       # SQLite models (topics, videos, shorts, stats)
+│   ├── dashboard.py      # Flask pipeline dashboard (:5000)
+│   ├── discover.py       # Competitive intel engine (search, velocity, hype radar)
+│   ├── insights.py       # Growth-strategy report generator (pure functions)
+│   ├── intel_dashboard.py # Intel web dashboard (:5001)
+│   └── database.py       # SQLite models (topics, videos, shorts, stats, snapshots)
 │
+├── research/             # discover/intel output (CSV + insights_*.md)
 ├── downloads/            # Downloaded source videos
 ├── output/               # Finished shorts, ready to upload
 ├── thumbnails/           # Auto-generated thumbnails
@@ -137,7 +148,12 @@ Open `.env` and fill in your values:
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `YOUTUBE_API_KEY` | YouTube Data API v3 key (see [setup below](#-youtube-api-setup)) | — (required) |
-| `NICHE_KEYWORDS` | Your niche keywords, comma separated — the agent picks trending topics from these | `motivation` |
+| `NICHE_KEYWORDS` | Your niche keywords, comma separated — used by both the pipeline and `discover` | `motivation` |
+| `INTEL_MONTHS` | How many months back `discover` scans | `6` |
+| `INTEL_DEEP_SCAN_CHANNELS` | Top N channels get a recent-uploads velocity deep scan | `25` |
+| `INTEL_LANGUAGE` | Optional search language bias (e.g. `en`); empty = worldwide | empty |
+| `INTEL_REGION` | Optional search region bias (e.g. `US`) | empty |
+| `INTEL_MIN_TOPIC_VIDEOS` | Minimum videos on a topic before MICRO-HYPE can trigger | `5` |
 | `VIDEOS_PER_DAY` | Number of source videos to download per day | `3` |
 | `SHORTS_30S_COUNT` | How many 30-second shorts to cut | `10` |
 | `SHORTS_60S_COUNT` | How many 60-second shorts to cut | `5` |
@@ -149,7 +165,10 @@ Example:
 
 ```env
 YOUTUBE_API_KEY=AIzaSy...your_key_here
-NICHE_KEYWORDS=motivation,tech gadgets,funny animals
+NICHE_KEYWORDS=invincible,omni-man,thragg
+INTEL_MONTHS=6
+INTEL_DEEP_SCAN_CHANNELS=25
+INTEL_LANGUAGE=en
 VIDEOS_PER_DAY=3
 SHORTS_30S_COUNT=10
 SHORTS_60S_COUNT=5
@@ -187,10 +206,12 @@ UPLOAD_PRIVACY=unlisted
 ```bat
 run.bat run-once     :: Run the full pipeline right now (best for testing)
 run.bat start        :: Start the 24/7 scheduler (jobs run at their set times)
-run.bat dashboard    :: Launch the web dashboard at http://127.0.0.1:5000
+run.bat dashboard    :: Pipeline dashboard at http://127.0.0.1:5000
+run.bat intel        :: Intel dashboard at http://127.0.0.1:5001 (recommended for research)
+run.bat discover     :: CLI competitive scan (writes CSV + markdown to research/)
 ```
 
-Or run individual steps:
+Or run individual pipeline steps:
 
 ```bat
 run.bat research     :: Find today's trending topic
@@ -206,25 +227,75 @@ run.bat monitor      :: Pull view/like/comment stats
 python main.py run-once
 python main.py start
 python main.py dashboard
+python main.py intel
+python main.py discover [--months N] [keywords...]
 # ...same sub-commands as above
 ```
 
-**Recommended first run:** `run.bat run-once` — it walks through the whole pipeline once so you can verify every stage works before leaving the scheduler running 24/7.
+**Recommended first run:** `run.bat run-once` — walks through the whole pipeline once so you can verify every stage works before leaving the scheduler running 24/7.
+
+For niche research, run `run.bat intel` (or `run.bat discover`) — see [Competitive Intelligence](#%EF%B8%8F-competitive-intelligence-discover--intel) below.
+
+---
+
+## 🕵️ Competitive Intelligence (`discover` / `intel`)
+
+Scans your `NICHE_KEYWORDS` over the last `INTEL_MONTHS` months and writes timestamped reports to `research/`. Designed for niche channels that need to know **who is winning right now**, **what topics are spiking**, and **what packaging patterns the top performers share**.
+
+### Commands
+
+```bat
+run.bat intel                          :: web dashboard at http://127.0.0.1:5001 (recommended)
+run.bat discover                       :: CLI scan: NICHE_KEYWORDS + INTEL_MONTHS from .env
+run.bat discover --months 3            :: shorter window
+run.bat discover omni-man thragg --months 2
+```
+
+**`run.bat intel`** is a one-page dashboard: overview cards, topic hype radar, sortable top-video tables with thumbnails, competitor channel ranking (with a "dedicated competitors only" filter), the rendered growth-tips report, a **Run new scan** button, and a scan dropdown to compare previous runs — no terminal needed after launch.
+
+### How velocity is measured
+
+Watch time is private Analytics data, so the engine uses **views/day** as the best public proxy for "the algorithm is pushing this right now":
+
+- **Measured velocity (Δ)** — when a video appeared in a previous scan, velocity is `(views_now − views_then) / days_between`. Snapshots are stored in `agent.db` (`VideoSnapshot`).
+- **Estimated velocity (~)** — first-seen videos fall back to lifetime average `views / age`, which overstates old evergreen hits. Reports flag which is which.
+
+Each keyword is searched three ways (`viewCount`, `date`, `relevance`) so the sample includes fresh uploads and typical results, not only mega-viral outliers.
+
+### Output files (`research/`)
+
+| File | Contents |
+|------|----------|
+| `channels_*.csv` | Competitor channels ranked by **recent view velocity × upload activity** (not subscribers). Top channels get a deep scan of their latest uploads. |
+| `videos_*.csv` | Every video found: views, **views/day**, measured vs estimated velocity, engagement %, duration, Shorts flag, tags, thumbnail URL. |
+| `hype_topics_*.csv` | Topic hype radar — each entity classified as **MICRO-HYPE / HEATING UP / STEADY / COOLING** based on how much velocity comes from uploads under 30 days old. |
+| `topics_*.csv` | Emergent title bigrams + tags the entity dictionary doesn't know yet. |
+| `insights_*.md` | Growth-strategy report generated by `agent/insights.py` (see below). |
+
+The topic dictionary lives in `ENTITIES` inside `agent/discover.py` — edit it to retarget the hype radar at any niche (ships configured for the Invincible universe: characters, arcs, seasons, comic lore).
+
+### Growth insights report (`insights_*.md`)
+
+`agent/insights.py` turns the scraped metadata into optimization tips — pure functions, no extra API calls. The report has five sections:
+
+1. **Title packaging — by format** — Shorts (≤60s) and long-form are analyzed **separately** (they follow different rules). Within each segment, the top quartile by views/day ("winners") is compared to the rest on title patterns (question hooks, "EXPLAINED", X vs Y, numbers, hashtags, etc.). Verdicts (**Use it** / **Avoid**) only appear when the gap exceeds a noise threshold — small samples need a bigger gap.
+2. **Format & duration** — sample Shorts/long-form split and median views/day by duration bucket.
+3. **Topics to ride right now** — **Micro-hype** (underserved + spiking), **Heating up** (competitive but hot), and **Steady** evergreen baselines from the hype radar.
+4. **Timing** — publish-day analysis as winner-vs-rest **lift** (not raw upload counts, which only reflect when people happen to upload).
+5. **Study list** — top 10 highest-velocity videos with thumbnail URLs to reverse-engineer packaging side by side.
+
+Re-run `discover` periodically — measured velocity improves as more scan-to-scan snapshots accumulate in `agent.db`.
 
 ---
 
 ## 📊 Dashboard
 
-```bat
-run.bat dashboard
-```
+Two dashboards — pick the one you need:
 
-Then open **http://127.0.0.1:5000** in your browser to see:
-
-- Today's researched topic
-- Downloaded videos and generated shorts
-- Upload status of each short
-- Views / likes / comments per short
+| Command | URL | Purpose |
+|---------|-----|---------|
+| `run.bat dashboard` | http://127.0.0.1:5000 | Shorts **pipeline** — today's topic, downloads, edits, uploads, stats |
+| `run.bat intel` | http://127.0.0.1:5001 | **Competitive intel** — hype radar, top videos, channel ranking, growth tips |
 
 ---
 

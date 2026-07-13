@@ -6,9 +6,13 @@ Usage:
   python main.py edit        # cut into shorts       (2 PM job)
   python main.py upload      # upload to YouTube     (6 PM job)
   python main.py monitor     # pull view stats       (next-day job)
+  python main.py discover [keywords...] [--months N]
+                             # competitive intel: competitor channels ranked by
+                             # velocity, top videos, hype radar, growth tips
   python main.py run-once    # full pipeline right now
   python main.py start       # 24/7 scheduler (runs jobs at their times)
-  python main.py dashboard   # web dashboard at http://127.0.0.1:5000
+  python main.py dashboard   # pipeline dashboard at http://127.0.0.1:5000
+  python main.py intel       # competitive intel dashboard at http://127.0.0.1:5001
 """
 import logging
 import sys
@@ -70,9 +74,12 @@ COMMANDS = {
     "edit": lambda: __import__("agent.editor", fromlist=["x"]).run_edit(),
     "upload": lambda: __import__("agent.uploader", fromlist=["x"]).run_upload(),
     "monitor": lambda: __import__("agent.uploader", fromlist=["x"]).run_monitor(),
+    "discover": lambda: __import__("agent.discover", fromlist=["x"]).run_discover(
+        sys.argv[2:] or None),
     "run-once": run_once,
     "start": start_scheduler,
     "dashboard": lambda: __import__("agent.dashboard", fromlist=["x"]).run_dashboard(),
+    "intel": lambda: __import__("agent.intel_dashboard", fromlist=["x"]).run_intel_dashboard(),
 }
 
 

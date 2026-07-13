@@ -54,6 +54,22 @@ class Short(Base):
     source = relationship("SourceVideo", back_populates="shorts")
 
 
+class VideoSnapshot(Base):
+    """View-count snapshot of ANY scanned video (competitor intel).
+
+    One row per video per scan. Two snapshots of the same video let the
+    intel engine compute true current velocity: (views2-views1)/(t2-t1),
+    instead of the lifetime average views/age.
+    """
+    __tablename__ = "video_snapshots"
+    id = Column(Integer, primary_key=True)
+    video_id = Column(String, index=True, nullable=False)
+    views = Column(Integer, default=0)
+    likes = Column(Integer, default=0)
+    comments = Column(Integer, default=0)
+    scanned_at = Column(DateTime, index=True, nullable=False)  # UTC, naive
+
+
 engine = create_engine(f"sqlite:///{config.DB_PATH}")
 Base.metadata.create_all(engine)
 Session = sessionmaker(bind=engine)

@@ -21,6 +21,13 @@ YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY", "")
 
 # --- Behaviour ---
 NICHE_KEYWORDS = [k.strip() for k in os.getenv("NICHE_KEYWORDS", "motivation").split(",") if k.strip()]
+
+# --- Competitive intel (discover command) ---
+INTEL_MONTHS = int(os.getenv("INTEL_MONTHS", "6"))                       # scan window
+INTEL_DEEP_SCAN_CHANNELS = int(os.getenv("INTEL_DEEP_SCAN_CHANNELS", "25"))  # channels to deep-scan for velocity
+INTEL_LANGUAGE = os.getenv("INTEL_LANGUAGE", "").strip()   # e.g. "en" - filters search results
+INTEL_REGION = os.getenv("INTEL_REGION", "").strip()       # e.g. "US"
+INTEL_MIN_TOPIC_VIDEOS = int(os.getenv("INTEL_MIN_TOPIC_VIDEOS", "5"))  # min sample for MICRO-HYPE
 VIDEOS_PER_DAY = int(os.getenv("VIDEOS_PER_DAY", "3"))
 SHORTS_30S_COUNT = int(os.getenv("SHORTS_30S_COUNT", "10"))
 SHORTS_60S_COUNT = int(os.getenv("SHORTS_60S_COUNT", "5"))
